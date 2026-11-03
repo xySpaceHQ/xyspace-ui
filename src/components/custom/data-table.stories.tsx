@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
-import type { ColumnDef } from "@tanstack/react-table"
+import type { ColumnDef, Row } from "@tanstack/react-table"
 import { expect, waitFor, within } from "storybook/test"
 
 import { DataTable } from "./data-table"
@@ -93,6 +93,31 @@ export const Scrollable: Story = {
 
 const INFINITE_PAGE_SIZE = 20
 
+const InfiniteDataTable = (
+  args: React.ComponentProps<typeof DataTable<Person, unknown>>
+) => {
+  const [count, setCount] = React.useState(INFINITE_PAGE_SIZE)
+  const [isFetchingMore, setIsFetchingMore] = React.useState(false)
+
+  const loadMore = () => {
+    setIsFetchingMore(true)
+    setTimeout(() => {
+      setCount((current) => current + INFINITE_PAGE_SIZE)
+      setIsFetchingMore(false)
+    }, 300)
+  }
+
+  return (
+    <DataTable
+      {...args}
+      data={manyPeople.slice(0, count)}
+      hasMore={count < manyPeople.length}
+      isFetchingMore={isFetchingMore}
+      onLoadMore={loadMore}
+    />
+  )
+}
+
 // Rows are handed over in batches: the next batch is requested when the end of
 // the loaded rows scrolls into view.
 export const InfiniteScroll: Story = {
@@ -102,28 +127,7 @@ export const InfiniteScroll: Story = {
     paginationMode: "infinite",
     className: "h-96",
   },
-  render: (args) => {
-    const [count, setCount] = React.useState(INFINITE_PAGE_SIZE)
-    const [isFetchingMore, setIsFetchingMore] = React.useState(false)
-
-    const loadMore = () => {
-      setIsFetchingMore(true)
-      setTimeout(() => {
-        setCount((current) => current + INFINITE_PAGE_SIZE)
-        setIsFetchingMore(false)
-      }, 300)
-    }
-
-    return (
-      <DataTable
-        {...args}
-        data={manyPeople.slice(0, count)}
-        hasMore={count < manyPeople.length}
-        isFetchingMore={isFetchingMore}
-        onLoadMore={loadMore}
-      />
-    )
-  },
+  render: (args) => <InfiniteDataTable {...args} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getAllByRole("row")).toHaveLength(
@@ -141,5 +145,61 @@ export const InfiniteScroll: Story = {
       )
     )
     await expect(canvas.queryByText("Page 1 of 1")).not.toBeInTheDocument()
+  },
+}
+
+const renderPersonCard = (row: Row<Person>) => (
+  <div className="h-40 rounded-lg border bg-card p-4">{row.original.name}</div>
+)
+
+// The grid loads its next batch the same way, with skeleton cards at the end
+// while it comes in.
+export const InfiniteScrollGrid: Story = {
+  args: {
+    columns,
+    data: [],
+    paginationMode: "infinite",
+    viewMode: "grid",
+    className: "h-96",
+    renderGridCard: renderPersonCard,
+  },
+  render: (args) => <InfiniteDataTable {...args} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.queryByText("Person 21")).not.toBeInTheDocument()
+
+    const scroller = canvas.getByText("Person 1").closest(".overflow-auto")!
+    scroller.scrollTop = scroller.scrollHeight
+
+    await expect(await canvas.findByText("Person 21")).toBeInTheDocument()
+  },
+}
+
+// With no height of its own the grid grows with its rows, and it's the
+// container around it that scrolls. Nothing more loads until that scrolls down.
+export const InfiniteScrollGridInScrollingParent: Story = {
+  args: {
+    columns,
+    data: [],
+    paginationMode: "infinite",
+    viewMode: "grid",
+    renderGridCard: renderPersonCard,
+  },
+  render: (args) => (
+    <div data-testid="scroller" className="h-96 overflow-auto">
+      <InfiniteDataTable {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const scroller = canvas.getByTestId("scroller")
+
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    await expect(canvas.queryByText("Person 21")).not.toBeInTheDocument()
+
+    scroller.scrollTop = scroller.scrollHeight
+
+    await expect(await canvas.findByText("Person 21")).toBeInTheDocument()
+    await expect(canvas.queryByText("Person 41")).not.toBeInTheDocument()
   },
 }

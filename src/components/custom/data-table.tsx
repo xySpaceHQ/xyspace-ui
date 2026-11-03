@@ -208,9 +208,8 @@ export function DataTable<TData, TValue>({
     .getAllLeafColumns()
     .filter((column) => column.getCanHide());
 
-  // The element that scrolls the rows, and a marker at the end of them that
-  // triggers loading more once it comes into view.
-  const scrollRef = React.useRef<HTMLDivElement>(null);
+  // A marker at the end of the rows that triggers loading more once it comes
+  // into view.
   const sentinelRef = React.useRef<HTMLDivElement>(null);
   const onLoadMoreRef = React.useRef(onLoadMore);
   React.useEffect(() => {
@@ -226,13 +225,17 @@ export function DataTable<TData, TValue>({
 
     // The observer reports the sentinel's state as soon as it starts observing,
     // so a batch that doesn't fill the viewport keeps loading until it does.
+    // Watching against the viewport takes every scroll container on the way
+    // into account, whether that's the rows' own wrapper or one around the
+    // table. `scrollMargin` extends the margin to those containers; browsers
+    // without it load more once the marker is actually in view.
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
           onLoadMoreRef.current?.();
         }
       },
-      { root: scrollRef.current, rootMargin: loadMoreRootMargin },
+      { rootMargin: loadMoreRootMargin, scrollMargin: loadMoreRootMargin },
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
@@ -241,6 +244,24 @@ export function DataTable<TData, TValue>({
   const loadMoreSentinel = isInfinite ? (
     <div ref={sentinelRef} aria-hidden className="h-px w-full" />
   ) : null;
+
+  const gridSkeletons = (count: number) =>
+    Array.from({ length: count }).map((_, index) =>
+      renderGridSkeleton ? (
+        <React.Fragment key={index}>{renderGridSkeleton()}</React.Fragment>
+      ) : (
+        <div key={index} className="rounded-lg border bg-card p-6 shadow-sm">
+          <Skeleton className="h-6 w-3/4 mb-4" />
+          <Skeleton className="h-4 w-full mb-2" />
+          <Skeleton className="h-4 w-full mb-2" />
+          <Skeleton className="h-4 w-2/3 mb-4" />
+          <div className="flex gap-2">
+            <Skeleton className="h-6 w-20" />
+            <Skeleton className="h-6 w-16" />
+          </div>
+        </div>
+      ),
+    );
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
@@ -298,7 +319,6 @@ export function DataTable<TData, TValue>({
       {/* Table View */}
       {viewMode === "table" && (
         <div
-          ref={scrollRef}
           className={cn(
             "min-h-0 flex-1 overflow-auto rounded-md border-x border-b",
             tableClassName,
@@ -448,10 +468,7 @@ export function DataTable<TData, TValue>({
 
       {/* Grid View */}
       {viewMode === "grid" && (
-        <div
-          ref={scrollRef}
-          className={cn("min-h-0 flex-1", isInfinite && "overflow-auto")}
-        >
+        <div className={cn("min-h-0 flex-1", isInfinite && "overflow-auto")}>
           <div
             className={cn("grid gap-4", gridViewClassName)}
             style={{
@@ -460,27 +477,7 @@ export function DataTable<TData, TValue>({
           >
             {isLoading ? (
               // Skeleton loader for grid
-              Array.from({ length: gridSkeletonCount }).map((_, index) =>
-                renderGridSkeleton ? (
-                  <React.Fragment key={index}>
-                    {renderGridSkeleton()}
-                  </React.Fragment>
-                ) : (
-                  <div
-                    key={index}
-                    className="rounded-lg border bg-card p-6 shadow-sm"
-                  >
-                    <Skeleton className="h-6 w-3/4 mb-4" />
-                    <Skeleton className="h-4 w-full mb-2" />
-                    <Skeleton className="h-4 w-full mb-2" />
-                    <Skeleton className="h-4 w-2/3 mb-4" />
-                    <div className="flex gap-2">
-                      <Skeleton className="h-6 w-20" />
-                      <Skeleton className="h-6 w-16" />
-                    </div>
-                  </div>
-                ),
-              )
+              gridSkeletons(gridSkeletonCount)
             ) : table.getRowModel().rows.length ? (
               table.getRowModel().rows.map((row) => (
                 <div key={row.id}>
@@ -517,6 +514,7 @@ export function DataTable<TData, TValue>({
                 {renderEmptyState ? renderEmptyState() : "No results found."}
               </div>
             )}
+            {isInfinite && isFetchingMore && gridSkeletons(gridColumns)}
           </div>
           {loadMoreSentinel}
         </div>
