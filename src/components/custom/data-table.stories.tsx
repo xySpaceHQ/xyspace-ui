@@ -120,6 +120,30 @@ const InfiniteDataTable = (
 
 // Rows are handed over in batches: the next batch is requested when the end of
 // the loaded rows scrolls into view.
+export const HighlightedRow: Story = {
+  args: {
+    columns,
+    data: people,
+    pinnedColumns: ["name"],
+    isRowHighlighted: (row) => row.original.id === "2",
+  },
+  play: async ({ canvasElement }) => {
+    const highlighted = canvasElement.querySelectorAll("tr[data-highlighted]")
+    await expect(highlighted).toHaveLength(1)
+    await expect(highlighted[0]).toHaveTextContent("Person 2")
+
+    // Pinned cells must take the highlight too, or they'd show as a gap in it
+    const [pinnedCell, regularCell] = Array.from(
+      highlighted[0].querySelectorAll("td")
+    ).map((cell) => getComputedStyle(cell).backgroundColor)
+    const plainCell = getComputedStyle(
+      canvasElement.querySelector("tbody tr:not([data-highlighted]) td")!
+    ).backgroundColor
+    await expect(pinnedCell).toBe(regularCell)
+    await expect(pinnedCell).not.toBe(plainCell)
+  },
+}
+
 export const InfiniteScroll: Story = {
   args: {
     columns,

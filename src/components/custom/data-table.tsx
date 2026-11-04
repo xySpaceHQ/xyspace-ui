@@ -87,6 +87,9 @@ interface DataTableProps<TData, TValue> {
   // sideways, in the order given. A pinned column's width comes from its
   // `size` in the column def (150px when unset).
   pinnedColumns?: string[];
+  // Rows to draw as highlighted in table view, e.g. the one matching a
+  // selection made outside the table. Separate from checkbox row selection.
+  isRowHighlighted?: (row: Row<TData>) => boolean;
   renderEmptyState?: () => React.ReactNode; // Optional function to render a custom empty state
 }
 
@@ -95,6 +98,10 @@ const cellDividerClass = (index: number) =>
   index === 0 ? "border-l-0" : "border-l";
 
 const EMPTY_PINNED_COLUMNS: string[] = [];
+
+// Set on the cells rather than the row, and kept opaque, because pinned cells
+// paint their own background to hide the columns scrolling underneath.
+const HIGHLIGHTED_CELL_CLASS = "bg-surface-level-02 border-border-01";
 
 // Sticks a pinned column to the left edge at its offset, with a divider on the
 // last one to separate it from the columns scrolling underneath.
@@ -148,6 +155,7 @@ export function DataTable<TData, TValue>({
   gridViewClassName,
   tableClassName,
   pinnedColumns = EMPTY_PINNED_COLUMNS,
+  isRowHighlighted,
   renderEmptyState,
 }: DataTableProps<TData, TValue>) {
   const [sorting, setSorting] = React.useState<SortingState>([]);
@@ -396,33 +404,38 @@ export function DataTable<TData, TValue>({
                   </TableRow>
                 ))
               ) : table.getRowModel().rows.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && "selected"}
-                    className="hover:bg-muted/50 h-15 "
-                  >
-                    {row.getVisibleCells().map((cell, index) => {
-                      const pinned = pinnedColumnProps(cell.column, "cell");
-                      return (
-                        <TableCell
-                          key={cell.id}
-                          style={pinned.style}
-                          className={cn(
-                            "px-2 text-subtext-01 text-xs capitalize",
-                            cellDividerClass(index),
-                            pinned.className,
-                          )}
-                        >
-                          {flexRender(
-                            cell.column.columnDef.cell,
-                            cell.getContext(),
-                          )}
-                        </TableCell>
-                      );
-                    })}
-                  </TableRow>
-                ))
+                table.getRowModel().rows.map((row) => {
+                  const isHighlighted = isRowHighlighted?.(row) ?? false;
+                  return (
+                    <TableRow
+                      key={row.id}
+                      data-state={row.getIsSelected() && "selected"}
+                      data-highlighted={isHighlighted || undefined}
+                      className="hover:bg-muted/50 h-15 "
+                    >
+                      {row.getVisibleCells().map((cell, index) => {
+                        const pinned = pinnedColumnProps(cell.column, "cell");
+                        return (
+                          <TableCell
+                            key={cell.id}
+                            style={pinned.style}
+                            className={cn(
+                              "px-2 text-subtext-01 text-xs capitalize",
+                              cellDividerClass(index),
+                              pinned.className,
+                              isHighlighted && HIGHLIGHTED_CELL_CLASS,
+                            )}
+                          >
+                            {flexRender(
+                              cell.column.columnDef.cell,
+                              cell.getContext(),
+                            )}
+                          </TableCell>
+                        );
+                      })}
+                    </TableRow>
+                  );
+                })
               ) : (
                 <TableRow>
                   <TableCell
