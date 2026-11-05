@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { flushSync } from "react-dom";
 import {
   ColumnDef,
   flexRender,
@@ -14,6 +15,8 @@ import {
   PaginationState,
   Row,
   Column,
+  ColumnSizingState,
+  Header,
 } from "@tanstack/react-table";
 
 import {
@@ -26,6 +29,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { ColumnPicker } from "@/components/custom/column-picker";
+import { DataTableColumnMenu } from "@/components/custom/data-table-column-menu";
 import {
   Select,
   SelectContent,
@@ -44,6 +48,7 @@ import {
   Columns2Icon,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { moveColumnId } from "@/lib/column-order";
 import { cn } from "@/lib/utils";
 
 interface DataTableProps<TData, TValue> {
@@ -87,6 +92,25 @@ interface DataTableProps<TData, TValue> {
   // sideways, in the order given. A pinned column's width comes from its
   // `size` in the column def (150px when unset).
   pinnedColumns?: string[];
+  // Shows a dropdown on each column header with its sort options, and a pin
+  // option when `onColumnPinChange` is given. Sorting moves from clicking the
+  // header into the dropdown.
+  enableColumnMenu?: boolean;
+  // Called when a column is pinned or unpinned; update `pinnedColumns` in response
+  onColumnPinChange?: (columnId: string, pinned: boolean) => void;
+  // Lets headers be dragged onto each other to move columns, or moved with the
+  // left/right arrow keys from their dropdown button. Receives the shown column
+  // ids in their new order; update `columns` in response. Columns only move
+  // among others on the same side of the pin, as pinned ones stay on the left.
+  onColumnReorder?: (columnIds: string[]) => void;
+  // Also shows the move handles and pin toggles in the `showColumnVisibility`
+  // picker, using `onColumnReorder` and `onColumnPinChange`
+  showColumnPickerArrangement?: boolean;
+  // Shows a handle on the right edge of each header for changing the column's
+  // width, by dragging or with the left/right arrow keys. Columns can't go below
+  // their `minSize` (40px when unset), or above `maxSize`. Set `enableResizing:
+  // false` in a column def to keep that column's width fixed.
+  enableColumnResizing?: boolean;
   // Rows to draw as highlighted in table view, e.g. the one matching a
   // selection made outside the table. Separate from checkbox row selection.
   isRowHighlighted?: (row: Row<TData>) => boolean;
@@ -98,6 +122,22 @@ const cellDividerClass = (index: number) =>
   index === 0 ? "border-l-0" : "border-l";
 
 const EMPTY_PINNED_COLUMNS: string[] = [];
+
+// Leaves room in a narrowed header for its padding and dropdown button
+const RESIZABLE_DEFAULT_COLUMN = { minSize: 40 };
+const COLUMN_RESIZE_KEY_STEP = 10;
+
+// The width each column is currently drawn at, from a handle in the header row
+const readDrawnColumnWidths = (handle: Element) => {
+  const widths: ColumnSizingState = {};
+  handle
+    .closest("tr")
+    ?.querySelectorAll<HTMLElement>("[data-column-id]")
+    .forEach((head) => {
+      widths[head.dataset.columnId!] = head.getBoundingClientRect().width;
+    });
+  return widths;
+};
 
 // Set on the cells rather than the row, and kept opaque, because pinned cells
 // paint their own background to hide the columns scrolling underneath.
@@ -155,6 +195,11 @@ export function DataTable<TData, TValue>({
   gridViewClassName,
   tableClassName,
   pinnedColumns = EMPTY_PINNED_COLUMNS,
+  enableColumnMenu = false,
+  onColumnPinChange,
+  onColumnReorder,
+  showColumnPickerArrangement = false,
+  enableColumnResizing = false,
   isRowHighlighted,
   renderEmptyState,
 }: DataTableProps<TData, TValue>) {
@@ -165,6 +210,12 @@ export function DataTable<TData, TValue>({
   const [columnVisibility, setColumnVisibility] =
     React.useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
+  const [draggedColumnId, setDraggedColumnId] = React.useState<string | null>(
+    null,
+  );
+  const [dropTargetColumnId, setDropTargetColumnId] = React.useState<
+    string | null
+  >(null);
   const [internalViewMode, setInternalViewMode] = React.useState<
     "table" | "grid"
   >("table");
@@ -205,6 +256,9 @@ export function DataTable<TData, TValue>({
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     manualPagination: manualPagination || isInfinite,
+    enableColumnResizing,
+    columnResizeMode: "onChange",
+    defaultColumn: enableColumnResizing ? RESIZABLE_DEFAULT_COLUMN : undefined,
   });
 
   const currentPageIndex = table.getState().pagination.pageIndex;
@@ -212,9 +266,90 @@ export function DataTable<TData, TValue>({
   const totalPageCount = table.getPageCount();
   const isEmpty = !isLoading && table.getRowModel().rows.length === 0;
   const hasPinnedColumns = pinnedColumns.length > 0;
+  // Columns size to their content until the first resize
+  const hasColumnWidths = Object.keys(table.getState().columnSizing).length > 0;
+  const isResizingColumn = !!table.getState().columnSizingInfo.isResizingColumn;
   const hideableColumns = table
     .getAllLeafColumns()
     .filter((column) => column.getCanHide());
+  // Reordering needs every column listed, including ones that can't be hidden
+  const pickerColumns = showColumnPickerArrangement
+    ? table.getAllLeafColumns()
+    : hideableColumns;
+
+  // In the order drawn, as pinned columns are drawn first
+  const displayedColumnIds = table
+    .getHeaderGroups()[0]
+    .headers.map((header) => header.column.id);
+
+  const canDropOn = (columnId: string) => {
+    if (!draggedColumnId) return false;
+    return (
+      pinnedColumns.includes(draggedColumnId) ===
+      pinnedColumns.includes(columnId)
+    );
+  };
+
+  const endColumnDrag = () => {
+    setDraggedColumnId(null);
+    setDropTargetColumnId(null);
+  };
+
+  const moveColumnTo = (columnId: string, targetId: string) => {
+    onColumnReorder?.(
+      moveColumnId(
+        displayedColumnIds,
+        columnId,
+        displayedColumnIds.indexOf(targetId),
+      ),
+    );
+  };
+
+  const moveColumnByKey = (columnId: string, offset: -1 | 1) => {
+    const targetId =
+      displayedColumnIds[displayedColumnIds.indexOf(columnId) + offset];
+    if (!targetId) return;
+    if (pinnedColumns.includes(columnId) !== pinnedColumns.includes(targetId)) {
+      return;
+    }
+    moveColumnTo(columnId, targetId);
+  };
+
+  // Set while a press on a resize handle is playing out, as the header it sits
+  // in would otherwise start moving, or sort on the click that ends the press.
+  const resizeHandlePressedRef = React.useRef(false);
+
+  // Columns can be drawn wider than their `size`, so the table takes on the
+  // drawn widths first to keep the column edge under the pointer.
+  const startColumnResize = (
+    event: React.MouseEvent | React.TouchEvent,
+    header: Header<TData, unknown>,
+  ) => {
+    event.stopPropagation();
+    resizeHandlePressedRef.current = true;
+    const widths = readDrawnColumnWidths(event.currentTarget);
+    flushSync(() => {
+      table.setColumnSizing((current) => ({ ...current, ...widths }));
+    });
+    header.getResizeHandler()(event);
+  };
+
+  const resizeColumnByKey = (
+    event: React.KeyboardEvent,
+    column: Column<TData, unknown>,
+  ) => {
+    const offset =
+      event.key === "ArrowLeft"
+        ? -COLUMN_RESIZE_KEY_STEP
+        : event.key === "ArrowRight"
+          ? COLUMN_RESIZE_KEY_STEP
+          : 0;
+    if (!offset) return;
+    event.preventDefault();
+    const widths = readDrawnColumnWidths(event.currentTarget);
+    widths[column.id] += offset;
+    table.setColumnSizing((current) => ({ ...current, ...widths }));
+  };
 
   // A marker at the end of the rows that triggers loading more once it comes
   // into view.
@@ -272,17 +407,24 @@ export function DataTable<TData, TValue>({
     );
 
   return (
-    <div className={cn("flex flex-col gap-1", className)}>
+    <div
+      className={cn(
+        "flex flex-col gap-1",
+        isResizingColumn && "cursor-col-resize select-none",
+        className,
+      )}
+    >
       {/* Toolbar */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           {showColumnVisibility && viewMode === "table" && (
             <ColumnPicker
-              columns={hideableColumns.map((column) => ({
+              columns={pickerColumns.map((column) => ({
                 id: column.id,
                 label: column.id.replace(/_/g, " "),
+                canHide: column.getCanHide(),
               }))}
-              visibleColumnIds={hideableColumns
+              visibleColumnIds={pickerColumns
                 .filter((column) => column.getIsVisible())
                 .map((column) => column.id)}
               onVisibilityChange={(columnId, visible) =>
@@ -293,6 +435,10 @@ export function DataTable<TData, TValue>({
                   column.toggleVisibility(visible),
                 )
               }
+              showArrangement={showColumnPickerArrangement}
+              onReorder={onColumnReorder}
+              pinnedColumnIds={pinnedColumns}
+              onPinChange={onColumnPinChange}
               trigger={
                 <Button variant="outline" className="text-xs">
                   <Columns2Icon className="mr-2 h-4 w-4" />
@@ -335,7 +481,15 @@ export function DataTable<TData, TValue>({
           {/* The wrapper above is the scroll container, so the header can stick to it */}
           <Table
             containerClassName="overflow-visible"
+            // The last column has no width of its own, so it takes up whatever
+            // the other columns leave of the available space
+            style={
+              hasColumnWidths
+                ? { width: `max(${table.getTotalSize()}px, 100%)` }
+                : undefined
+            }
             className={cn(
+              hasColumnWidths && "table-fixed",
               // Collapsed borders don't travel with sticky cells, so draw
               // each cell's own bottom border instead of the row's
               hasPinnedColumns &&
@@ -347,33 +501,155 @@ export function DataTable<TData, TValue>({
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header, index) => {
                     const pinned = pinnedColumnProps(header.column, "head");
+                    const columnId = header.column.id;
+                    const headerContent =
+                      typeof header.column.columnDef.header === "string"
+                        ? header.column.columnDef.header.replace(/_/g, " ")
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext(),
+                          );
+                    const sortIndicator =
+                      {
+                        asc: " ↑",
+                        desc: " ↓",
+                      }[header.column.getIsSorted() as string] ?? null;
+                    const isDropTarget =
+                      dropTargetColumnId === columnId &&
+                      draggedColumnId !== columnId;
+                    const movesRight =
+                      !!draggedColumnId &&
+                      displayedColumnIds.indexOf(draggedColumnId) <
+                        displayedColumnIds.indexOf(columnId);
+                    const isLastHeader =
+                      index === headerGroup.headers.length - 1;
                     return (
                       <TableHead
                         key={header.id}
-                        style={pinned.style}
+                        style={{
+                          ...(hasColumnWidths &&
+                            !isLastHeader && { width: header.getSize() }),
+                          ...pinned.style,
+                        }}
+                        data-column-id={columnId}
                         className={cn(
-                          "sticky top-0 z-10 bg-surface-level-01 cursor-pointer select-none px-2 capitalize border-y border-border-01 text-body font-medium text-xs",
+                          "sticky top-0 z-10 bg-surface-level-01 select-none px-2 capitalize border-y border-border-01 text-body font-medium text-xs",
                           index === 0 ? "border-l-0" : "border-l",
                           // Separated borders would double the next header's
                           // left border
-                          index === headerGroup.headers.length - 1 ||
-                            hasPinnedColumns
+                          isLastHeader || hasPinnedColumns
                             ? "border-r-0"
                             : "border-r",
                           pinned.className,
+                          hasColumnWidths && "truncate",
+                          onColumnReorder
+                            ? "cursor-grab active:cursor-grabbing"
+                            : !enableColumnMenu && "cursor-pointer",
+                          draggedColumnId === columnId && "opacity-50",
+                          isDropTarget &&
+                            (movesRight
+                              ? "shadow-[inset_-2px_0_0_var(--highlight-blue-100)]"
+                              : "shadow-[inset_2px_0_0_var(--highlight-blue-100)]"),
                         )}
-                        onClick={header.column.getToggleSortingHandler()}
+                        onMouseDown={() => {
+                          resizeHandlePressedRef.current = false;
+                        }}
+                        onClick={
+                          enableColumnMenu
+                            ? undefined
+                            : (event) => {
+                                if (resizeHandlePressedRef.current) {
+                                  resizeHandlePressedRef.current = false;
+                                  return;
+                                }
+                                header.column.getToggleSortingHandler()?.(
+                                  event,
+                                );
+                              }
+                        }
+                        {...(onColumnReorder && {
+                          draggable: true,
+                          onDragStart: (event: React.DragEvent) => {
+                            if (resizeHandlePressedRef.current) {
+                              event.preventDefault();
+                              return;
+                            }
+                            event.dataTransfer.effectAllowed = "move";
+                            event.dataTransfer.setData("text/plain", columnId);
+                            setDraggedColumnId(columnId);
+                          },
+                          onDragEnd: endColumnDrag,
+                          onDragOver: (event: React.DragEvent) => {
+                            if (!canDropOn(columnId)) return;
+                            event.preventDefault();
+                            setDropTargetColumnId(columnId);
+                          },
+                          onDrop: (event: React.DragEvent) => {
+                            event.preventDefault();
+                            if (
+                              draggedColumnId &&
+                              draggedColumnId !== columnId &&
+                              canDropOn(columnId)
+                            ) {
+                              moveColumnTo(draggedColumnId, columnId);
+                            }
+                            endColumnDrag();
+                          },
+                        })}
                       >
-                        {typeof header.column.columnDef.header === "string"
-                          ? header.column.columnDef.header.replace(/_/g, " ")
-                          : flexRender(
-                              header.column.columnDef.header,
-                              header.getContext(),
+                        {enableColumnMenu ? (
+                          <div className="flex min-w-0 items-center justify-between gap-1">
+                            <span className="truncate">
+                              {headerContent}
+                              {sortIndicator}
+                            </span>
+                            <DataTableColumnMenu
+                              column={header.column}
+                              label={
+                                typeof header.column.columnDef.header ===
+                                "string"
+                                  ? header.column.columnDef.header
+                                  : columnId
+                              }
+                              onPinChange={onColumnPinChange}
+                              onMoveByKey={
+                                onColumnReorder
+                                  ? (offset) =>
+                                      moveColumnByKey(columnId, offset)
+                                  : undefined
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <>
+                            {headerContent}
+                            {sortIndicator}
+                          </>
+                        )}
+                        {header.column.getCanResize() && (
+                          <div
+                            role="separator"
+                            tabIndex={0}
+                            aria-orientation="vertical"
+                            aria-label={`Resize ${columnId} column`}
+                            aria-valuenow={Math.round(header.getSize())}
+                            title="Drag to resize"
+                            onMouseDown={(event) =>
+                              startColumnResize(event, header)
+                            }
+                            onTouchStart={(event) =>
+                              startColumnResize(event, header)
+                            }
+                            onKeyDown={(event) =>
+                              resizeColumnByKey(event, header.column)
+                            }
+                            className={cn(
+                              "absolute inset-y-0 right-0 w-1.5 cursor-col-resize touch-none outline-none hover:bg-highlight-blue-100 focus-visible:bg-highlight-blue-100",
+                              header.column.getIsResizing() &&
+                                "bg-highlight-blue-100",
                             )}
-                        {{
-                          asc: " ↑",
-                          desc: " ↓",
-                        }[header.column.getIsSorted() as string] ?? null}
+                          />
+                        )}
                       </TableHead>
                     );
                   })}
@@ -423,6 +699,7 @@ export function DataTable<TData, TValue>({
                               "px-2 text-subtext-01 text-xs capitalize",
                               cellDividerClass(index),
                               pinned.className,
+                              hasColumnWidths && "truncate",
                               isHighlighted && HIGHLIGHTED_CELL_CLASS,
                             )}
                           >

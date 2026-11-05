@@ -1,9 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { GripVertical, Pin } from "lucide-react";
+import { GripVertical } from "lucide-react";
+import { PiPushPinBold, PiPushPinFill } from "react-icons/pi";
 import { Checkbox } from "@/components/ui/checkbox";
-
+import { moveColumnId } from "@/lib/column-order";
 import { cn } from "@/lib/utils";
 import {
   Popover,
@@ -34,6 +35,9 @@ type ColumnPickerProps = {
   pinnedColumnIds?: ReadonlySet<string> | string[];
   // Shows a pin toggle on each column when given
   onPinChange?: (columnId: string, pinned: boolean) => void;
+  // Set to false to leave out the move handles and pin toggles, e.g. when the
+  // table's column headers already offer them
+  showArrangement?: boolean;
   // The element that opens the picker, e.g. a button
   trigger: React.ReactElement;
   align?: "start" | "center" | "end";
@@ -41,12 +45,6 @@ type ColumnPickerProps = {
   emptyMessage?: React.ReactNode;
   className?: string;
   listClassName?: string;
-};
-
-const moveColumnId = (ids: string[], columnId: string, toIndex: number) => {
-  const next = ids.filter((id) => id !== columnId);
-  next.splice(toIndex, 0, columnId);
-  return next;
 };
 
 export function ColumnPicker({
@@ -57,6 +55,7 @@ export function ColumnPicker({
   onReorder,
   pinnedColumnIds,
   onPinChange,
+  showArrangement = true,
   trigger,
   align = "end",
   searchPlaceholder = "Search columns",
@@ -98,7 +97,7 @@ export function ColumnPicker({
   );
 
   const columnIds = columns.map((column) => column.id);
-  const canReorder = !!onReorder && !search.trim();
+  const canReorder = showArrangement && !!onReorder && !search.trim();
 
   const endDrag = () => {
     setDraggedId(null);
@@ -251,7 +250,7 @@ export function ColumnPicker({
                     />
                     <span className="truncate">{column.label}</span>
                   </label>
-                  {onPinChange && (
+                  {showArrangement && onPinChange && (
                     <button
                       type="button"
                       aria-label={`Pin ${column.label}`}
@@ -263,11 +262,15 @@ export function ColumnPicker({
                         pinned ? "text-body" : "text-icon-subtle",
                       )}
                     >
-                      <Pin
-                        className={cn("size-3.5", pinned && "fill-current")}
-                      />
+                      {pinned ? (
+                        <PiPushPinFill className="size-3.5" />
+                      ) : (
+                        <PiPushPinBold className="size-3.5" />
+                      )}
                     </button>
                   )}
+
+                  
                 </div>
               );
             })

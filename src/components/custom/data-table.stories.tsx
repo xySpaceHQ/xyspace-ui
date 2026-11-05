@@ -1,7 +1,14 @@
 import * as React from "react"
 import type { Meta, StoryObj } from "@storybook/react-vite"
 import type { ColumnDef, Row } from "@tanstack/react-table"
-import { expect, waitFor, within } from "storybook/test"
+import {
+  expect,
+  fireEvent,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test"
 
 import { DataTable } from "./data-table"
 
@@ -226,4 +233,256 @@ export const InfiniteScrollGridInScrollingParent: Story = {
     await expect(await canvas.findByText("Person 21")).toBeInTheDocument()
     await expect(canvas.queryByText("Person 41")).not.toBeInTheDocument()
   },
+}
+
+const ArrangeableDataTable = (
+  args: React.ComponentProps<typeof DataTable<Person, unknown>>
+) => {
+  const [columnIds, setColumnIds] = React.useState(["name", "email", "role"])
+  const [pinned, setPinned] = React.useState(["name"])
+  const ordered = [
+    ...columnIds.filter((id) => pinned.includes(id)),
+    ...columnIds.filter((id) => !pinned.includes(id)),
+  ]
+  return (
+    <DataTable
+      {...args}
+      columns={ordered.map(
+        (id) => columns.find((c) => "accessorKey" in c && c.accessorKey === id)!
+      )}
+      data={people}
+      enableColumnMenu
+      pinnedColumns={pinned}
+      onColumnReorder={setColumnIds}
+      onColumnPinChange={(id, pin) =>
+        setPinned((ids) =>
+          pin ? [...ids, id] : ids.filter((other) => other !== id)
+        )
+      }
+    />
+  )
+}
+
+const headerIds = (canvasElement: HTMLElement) =>
+  Array.from(canvasElement.querySelectorAll("th[data-column-id]")).map((th) =>
+    th.getAttribute("data-column-id")
+  )
+
+const headerCell = (canvasElement: HTMLElement, id: string) =>
+  canvasElement.querySelector(`th[data-column-id="${id}"]`)!
+
+const dragHeader = (canvasElement: HTMLElement, from: string, to: string) => {
+  const dataTransfer = new DataTransfer()
+  fireEvent.dragStart(headerCell(canvasElement, from), { dataTransfer })
+  fireEvent.dragOver(headerCell(canvasElement, to), { dataTransfer })
+  fireEvent.drop(headerCell(canvasElement, to), { dataTransfer })
+  fireEvent.dragEnd(headerCell(canvasElement, from), { dataTransfer })
+}
+
+export const ColumnMenu: Story = {
+  render: (args) => <ArrangeableDataTable {...args} />,
+}
+
+export const MovesColumnsByDragging: Story = {
+  render: (args) => <ArrangeableDataTable {...args} />,
+  play: async ({ canvasElement }) => {
+    dragHeader(canvasElement, "role", "email")
+    await waitFor(() =>
+      expect(headerIds(canvasElement)).toEqual(["name", "role", "email"])
+    )
+    // Pinned columns stay on the left, so a drop across the pin does nothing
+    dragHeader(canvasElement, "email", "name")
+    await expect(headerIds(canvasElement)).toEqual(["name", "role", "email"])
+  },
+}
+
+export const MovesColumnsWithKeyboard: Story = {
+  render: (args) => <ArrangeableDataTable {...args} />,
+  play: async ({ canvasElement }) => {
+    within(canvasElement)
+      .getByRole("button", { name: "Email column options" })
+      .focus()
+    await userEvent.keyboard("{ArrowRight}")
+    await expect(headerIds(canvasElement)).toEqual(["name", "role", "email"])
+    // Focus stays on the button so the column can keep moving
+    await userEvent.keyboard("{ArrowLeft}")
+    await expect(headerIds(canvasElement)).toEqual(["name", "email", "role"])
+  },
+}
+
+export const PinsFromColumnMenu: Story = {
+  render: (args) => <ArrangeableDataTable {...args} />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Role column options" })
+    )
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Pin column" })
+    )
+    await waitFor(() =>
+      expect(headerIds(canvasElement)).toEqual(["name", "role", "email"])
+    )
+    await userEvent.click(
+      within(canvasElement).getByRole("button", { name: "Role column options" })
+    )
+    await expect(
+      await screen.findByRole("menuitem", { name: "Unpin column" })
+    ).toBeInTheDocument()
+  },
+}
+
+export const SortsFromColumnMenu: Story = {
+  render: (args) => <ArrangeableDataTable {...args} />,
+  play: async ({ canvasElement }) => {
+    const firstName = () =>
+      canvasElement.querySelector("tbody tr td")?.textContent
+    const options = () =>
+      within(canvasElement).getByRole("button", { name: "Name column options" })
+
+    await userEvent.click(options())
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Sort descending" })
+    )
+    await waitFor(() => expect(firstName()).toBe("Person 24"))
+
+    // Choosing the active direction again clears the sort
+    await userEvent.click(options())
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Sort descending" })
+    )
+    await waitFor(() => expect(firstName()).toBe("Person 1"))
+  },
+}
+
+export const PickerArrangementIsOptIn: Story = {
+  render: (args) => <ArrangeableDataTable {...args} showColumnVisibility />,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(canvasElement.querySelector("button")!)
+    await screen.findByRole("checkbox", { name: "name" })
+    await expect(screen.queryByRole("button", { name: "Pin name" })).toBeNull()
+  },
+}
+
+export const PickerArrangementShown: Story = {
+  render: (args) => (
+    <ArrangeableDataTable
+      {...args}
+      showColumnVisibility
+      showColumnPickerArrangement
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    await userEvent.click(canvasElement.querySelector("button")!)
+    await expect(
+      await screen.findByRole("button", { name: "Pin name" })
+    ).toHaveAttribute("aria-pressed", "true")
+    await expect(
+      screen.getByRole("button", { name: "Move name" })
+    ).toBeInTheDocument()
+  },
+}
+
+const columnWidth = (canvasElement: HTMLElement, columnId: string) =>
+  canvasElement
+    .querySelector(`th[data-column-id="${columnId}"]`)!
+    .getBoundingClientRect().width
+
+const dragHandleBy = (handle: HTMLElement, distance: number) => {
+  const startX = handle.getBoundingClientRect().right
+  fireEvent.mouseDown(handle, { clientX: startX })
+  fireEvent.mouseMove(document, { clientX: startX + distance })
+  fireEvent.mouseUp(document, { clientX: startX + distance })
+}
+
+export const ColumnResizing: Story = {
+  args: {
+    columns,
+    data: people,
+    enableColumnResizing: true,
+  },
+}
+
+export const ResizesColumnsByDragging: Story = {
+  args: ColumnResizing.args,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const startName = columnWidth(canvasElement, "name")
+    const startEmail = columnWidth(canvasElement, "email")
+
+    dragHandleBy(canvas.getByRole("separator", { name: "Resize name column" }), 80)
+    await waitFor(() =>
+      expect(columnWidth(canvasElement, "name")).toBeCloseTo(startName + 80, 0)
+    )
+    await expect(columnWidth(canvasElement, "email")).toBeCloseTo(startEmail, 0)
+
+    dragHandleBy(canvas.getByRole("separator", { name: "Resize email column" }), -5000)
+    await waitFor(() => expect(columnWidth(canvasElement, "email")).toBe(40))
+  },
+}
+
+export const ResizesColumnsWithKeyboard: Story = {
+  args: ColumnResizing.args,
+  play: async ({ canvasElement }) => {
+    const handle = within(canvasElement).getByRole("separator", {
+      name: "Resize name column",
+    })
+    const start = columnWidth(canvasElement, "name")
+
+    fireEvent.keyDown(handle, { key: "ArrowRight" })
+    await waitFor(() =>
+      expect(columnWidth(canvasElement, "name")).toBeCloseTo(start + 10, 0)
+    )
+    fireEvent.keyDown(handle, { key: "ArrowLeft" })
+    await waitFor(() =>
+      expect(columnWidth(canvasElement, "name")).toBeCloseTo(start, 0)
+    )
+  },
+}
+
+export const ResizingDoesNotSort: Story = {
+  args: ColumnResizing.args,
+  play: async ({ canvasElement }) => {
+    const handle = within(canvasElement).getByRole("separator", {
+      name: "Resize name column",
+    })
+    dragHandleBy(handle, 40)
+    fireEvent.click(handle)
+
+    const header = headerCell(canvasElement, "name")
+    await expect(header).not.toHaveTextContent("↑")
+
+    // The next click on the header itself still sorts
+    fireEvent.mouseDown(header)
+    fireEvent.click(header)
+    await waitFor(() => expect(header).toHaveTextContent("↑"))
+  },
+}
+
+export const ResizingCanBeTurnedOffPerColumn: Story = {
+  args: {
+    data: people,
+    enableColumnResizing: true,
+    columns: [
+      { accessorKey: "name", header: "Name", enableResizing: false },
+      { accessorKey: "email", header: "Email" },
+    ],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(canvas.queryByRole("separator", { name: "Resize name column" })).toBeNull()
+    await expect(canvas.getByRole("separator", { name: "Resize email column" })).toBeVisible()
+  },
+}
+
+export const ResizingIsOptIn: Story = {
+  args: { columns, data: people },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole("separator")).toBeNull()
+  },
+}
+
+// Resize handles alongside the dropdowns, a pinned column and movable headers
+export const ColumnResizingWithArrangement: Story = {
+  args: { enableColumnResizing: true },
+  render: (args) => <ArrangeableDataTable {...args} />,
 }

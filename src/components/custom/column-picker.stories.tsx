@@ -109,3 +109,23 @@ export const KeepsUnhideableColumnsShown: Story = {
     await expect(screen.getByRole("button", { name: "Hide all" })).toBeDisabled()
   },
 }
+
+export const HidesArrangement: Story = {
+  render: () => (
+    <ColumnPicker
+      columns={COLUMNS}
+      visibleColumnIds={COLUMNS.map((column) => column.id)}
+      onVisibilityChange={() => {}}
+      onReorder={() => {}}
+      onPinChange={() => {}}
+      showArrangement={false}
+      trigger={<Button variant="outline">Columns</Button>}
+    />
+  ),
+  play: async () => {
+    await userEvent.click(screen.getByRole("button", { name: "Columns" }))
+    await screen.findByRole("checkbox", { name: "ID" })
+    await expect(screen.queryByRole("button", { name: "Move ID" })).toBeNull()
+    await expect(screen.queryByRole("button", { name: "Pin ID" })).toBeNull()
+  },
+}
