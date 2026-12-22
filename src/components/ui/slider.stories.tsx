@@ -24,6 +24,7 @@ export const Default: Story = {
   ),
 };
 
+
 export const WithLabelAndValue: Story = {
   render: () => (
     <div className="w-64">
