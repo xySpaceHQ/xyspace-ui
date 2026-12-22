@@ -25,6 +25,7 @@ const preview: Preview = {
       themes: {
         light: '',
         dark: 'dark',
+        blue: 'blue',
       },
       defaultTheme: 'light',
     }),
