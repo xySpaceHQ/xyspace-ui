@@ -9,6 +9,9 @@
 @theme inline {
   /* Font families */
   --font-giest: var(--font-giest), "Giest", sans-serif;
+  --font-sans: var(--font-giest), "Inter", sans-serif;
+  --font-wix-madefor:
+    var(--font-wix-madefor), "Wix Madefor Display", sans-serif;
   --font-p22-mackinac: var(--font-p22-mackinac), "P22 Mackinac", serif;
 
   /* Font sizes */

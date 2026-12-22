@@ -24,5 +24,7 @@ export * from "./components/ui/label";
 export * from "./components/ui/input";
 export * from "./components/ui/input-group";
 export * from "./components/ui/radio-group";
+export * from "./components/ui/calendar";
+export * from "./components/ui/date-picker";
 export * from "./icons";
 export { cn } from "./lib/utils";
