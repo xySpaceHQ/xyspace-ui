@@ -669,6 +669,14 @@ function PopupCloseButton({ onClick }: { onClick: () => void }) {
   );
 }
 
+/**
+ * MapLibre wraps a popup in its own white box and arrow. The tooltip draws its
+ * own, so that wrapper is cleared; `!` as MapLibre's CSS sits outside the
+ * Tailwind layers and would win otherwise.
+ */
+const popupChromeReset =
+  "[&_.maplibregl-popup-content]:bg-transparent! [&_.maplibregl-popup-content]:p-0! [&_.maplibregl-popup-content]:shadow-none! [&_.maplibregl-popup-content]:rounded-none! [&_.maplibregl-popup-tip]:hidden!";
+
 type MarkerPopupProps = {
   /** Popup content */
   children: ReactNode;
@@ -733,6 +741,7 @@ function MarkerTooltip({
 
   return (
     <ReactMapLibrePopup
+      className={popupChromeReset}
       longitude={longitude}
       latitude={latitude}
       offset={16}
@@ -743,7 +752,7 @@ function MarkerTooltip({
     >
       <div
         className={cn(
-          "bg-foreground text-background pointer-events-none rounded-md px-2 py-1 text-xs text-balance shadow-md",
+          "bg-surface-inverse text-alt-1 pointer-events-none rounded-10 px-3 py-1.5 text-xs font-medium text-balance shadow-md",
           "animate-in fade-in-0 zoom-in-95 duration-200 ease-out",
           className,
         )}
@@ -787,6 +796,37 @@ function MarkerLabel({
   );
 }
 
+type UserLocation = { longitude: number; latitude: number };
+
+type UserLocationMarkerProps = UserLocation & {
+  /** Read out and shown on hover (default: "Your location") */
+  label?: string;
+};
+
+/** A pulsing dot on the user's own position. `MapControls` shows it after locating. */
+function UserLocationMarker({
+  longitude,
+  latitude,
+  label = "Your location",
+}: UserLocationMarkerProps) {
+  return (
+    <MapMarker longitude={longitude} latitude={latitude}>
+      <MarkerContent>
+        <div
+          role="img"
+          aria-label={label}
+          className="relative flex size-10 items-center justify-center"
+        >
+          <span className="bg-highlight-blue-100/30 absolute inset-0 animate-ping rounded-full [animation-duration:2s] motion-reduce:animate-none" />
+          <span className="bg-highlight-blue-100/25 absolute inset-1 rounded-full" />
+          <span className="bg-highlight-blue-100 relative size-4.5 rounded-full border-3 border-white shadow-md" />
+        </div>
+      </MarkerContent>
+      <MarkerTooltip offset={22}>{label}</MarkerTooltip>
+    </MapMarker>
+  );
+}
+
 type MapControlsProps = {
   /** Position of the controls on the map (default: "bottom-right") */
   position?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
@@ -807,7 +847,9 @@ type MapControlsProps = {
   /** Additional CSS classes for the controls container */
   className?: string;
   /** Callback with user coordinates when located */
-  onLocate?: (coords: { longitude: number; latitude: number }) => void;
+  onLocate?: (coords: UserLocation) => void;
+  /** Callback when the user removes their shown location */
+  onLocationClear?: () => void;
 };
 
 const positionClasses = {
@@ -864,9 +906,12 @@ function MapControls({
   showFullscreen = false,
   className,
   onLocate,
+  onLocationClear,
 }: MapControlsProps) {
   const { map } = useMap();
   const [waitingForLocation, setWaitingForLocation] = useState(false);
+  // Shown as a dot once found; the locate button then removes it
+  const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
 
   const handleBaseMapChange = useCallback(() => {
     if (!map) return;
@@ -910,6 +955,7 @@ function MapControls({
           zoom: 14,
           duration: 1500,
         });
+        setUserLocation(coords);
         onLocate?.(coords);
         setWaitingForLocation(false);
       },
@@ -922,6 +968,11 @@ function MapControls({
       { timeout: 10000 },
     );
   }, [map, onLocate]);
+
+  const handleClearLocation = useCallback(() => {
+    setUserLocation(null);
+    onLocationClear?.();
+  }, [onLocationClear]);
 
   const handleFullscreen = useCallback(() => {
     const container = map?.getContainer();
@@ -949,17 +1000,24 @@ function MapControls({
       {showLocate && (
         <ControlGroup>
           <ControlButton
-            onClick={handleLocate}
-            label="Find my location"
+            onClick={userLocation ? handleClearLocation : handleLocate}
+            label={userLocation ? "Remove my location" : "Find my location"}
             disabled={waitingForLocation}
-            className="h-9 w-9 flex items-center justify-center bg-surface-base-01 rounded-full `"
+            className={cn(
+              "h-9 w-9 flex items-center justify-center bg-surface-base-01 rounded-full",
+              userLocation &&
+                "bg-btn-primary text-btn-primary-text hover:bg-btn-primary-hover",
+            )}
           >
             {waitingForLocation ? (
               <Loader2 className="size-4.5 animate-spin" />
+            ) : userLocation ? (
+              <X className="size-4.5" />
             ) : (
               <GpsFix className="size-4.5" />
             )}
           </ControlButton>
+          {userLocation && <UserLocationMarker {...userLocation} />}
         </ControlGroup>
       )}
       {showZoom && (
@@ -2275,6 +2333,7 @@ export {
   MarkerPopup,
   MarkerTooltip,
   MarkerLabel,
+  UserLocationMarker,
   MapPopup,
   MapControls,
   MapRoute,
@@ -2300,6 +2359,7 @@ export type {
   MarkerPopupProps,
   MarkerTooltipProps,
   MarkerLabelProps,
+  UserLocationMarkerProps,
   MapControlsProps,
   MapMouseEvent,
   MapPopupProps,
