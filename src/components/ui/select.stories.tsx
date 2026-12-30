@@ -64,3 +64,17 @@ export const Disabled: Story = {
     </Select>
   ),
 }
+
+export const Plain: Story = {
+  render: () => (
+    <Select variant="plain" defaultValue="one">
+      <SelectTrigger aria-label="Number" className="w-40">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="one">One</SelectItem>
+        <SelectItem value="two">Two</SelectItem>
+      </SelectContent>
+    </Select>
+  ),
+};

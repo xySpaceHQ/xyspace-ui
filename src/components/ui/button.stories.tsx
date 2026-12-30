@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
 import { Button } from "./button";
 
 const meta = {
@@ -40,6 +41,28 @@ export const WithIcon: Story = {
       Button with Icon
     </Button>
   ),
+};
+
+/** Adds no styles of its own, so `className` is the whole look. */
+export const Unstyled: Story = {
+  render: () => (
+    <Button
+      variant="unstyled"
+      type="button"
+      className="bg-surface-level-01 hover:bg-surface-level-02 rounded-14 flex w-64 flex-col items-start gap-1 p-4 text-left"
+    >
+      <span className="text-body text-sm font-medium">Start from scratch</span>
+      <span className="text-subtext-02 text-xs">
+        A card that is one big button, with text that wraps.
+      </span>
+    </Button>
+  ),
+  play: async ({ canvas }) => {
+    const button = canvas.getByRole("button");
+    await expect(button).not.toHaveClass("whitespace-nowrap");
+    await expect(button).not.toHaveClass("justify-center");
+    await expect(button).toHaveClass("flex-col");
+  },
 };
 
 export const AsChild: Story = {

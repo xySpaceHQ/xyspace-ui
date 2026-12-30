@@ -1,27 +1,32 @@
-"use client"
+"use client";
 
-import { Check } from "@/icons";
+import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
+import { Check, Minus } from "@/icons";
 import { cn } from "@/lib/utils";
-import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox"
 
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer relative flex size-5.5 p-0.1 shrink-0 items-center bg-surface-base-03 border border-border-02 justify-center rounded-8 transition-colors outline-none group-has-disabled/field:opacity-50 group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:not-data-checked:border-input after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-highlight-red-100 aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-highlight-red-50 dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-spot-01 data-checked:text-surface-alt-01 group-has-[:focus-visible]/field-label:data-checked:border-primary",
-        className
+        "peer bg-surface-base-00 border-border-02 flex size-4 shrink-0 items-center justify-center rounded-4 border outline-none",
+        "focus-visible:border-highlight-grey-50 focus-visible:ring-highlight-grey-50 focus-visible:ring-3",
+        "data-checked:border-spot-01 data-checked:bg-spot-01 data-checked:text-surface-alt-01",
+        "data-indeterminate:border-spot-01 data-indeterminate:bg-spot-01 data-indeterminate:text-surface-alt-01",
+        "disabled:cursor-not-allowed disabled:opacity-50",
+        className,
       )}
       {...props}
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
+        className="flex items-center justify-center"
       >
-        <Check className="text-surface-alt-01" />
+        <Check className="size-3 in-data-indeterminate:hidden" />
+        <Minus className="hidden size-3 in-data-indeterminate:block!" />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
-  )
+  );
 }
 
-export { Checkbox }
+export { Checkbox };

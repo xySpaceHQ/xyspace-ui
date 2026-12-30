@@ -33,6 +33,7 @@ xySpace's React component library is a set of shared, reusable UI components bui
 ## Requirements
 
 - React 19+ and React DOM 19+ (peer dependencies)
+- `react-hook-form` and `sonner` (peer dependencies, so forms and toasts share one copy with your app)
 - Tailwind CSS v4 in the consuming app (components are styled with Tailwind utility classes and design-token CSS variables)
 
 ## Getting Started
@@ -59,7 +60,7 @@ function App() {
 }
 ```
 
-Available exports include `Button`, `Avatar`, `Chips`, `DropdownMenu`, `Select`, `Skeleton`, `Table`, `Tab`, `AppTab`, and `DataTable`. See [src/index.ts](src/index.ts) for the full list.
+Available exports include `Button`, `Avatar`, `Chips`, `Checkbox`, `DropdownMenu`, `Popover`, `Select`, `Sidebar`, `Skeleton`, `Switch`, `Table`, `Tab`, `Toaster`, `Tooltip`, `AppTab`, and `DataTable`. See [src/index.ts](src/index.ts) for the full list.
 
 Icons are available too, imported the same way:
 

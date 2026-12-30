@@ -454,7 +454,7 @@ export function DataTable<TData, TValue>({
               variant={viewMode === "table" ? "default" : "ghost"}
               size="sm"
               onClick={() => setViewMode("table")}
-              className="rounded-r-none"
+              className="rounded-r-none!"
             >
               <LayoutList className="h-4 w-4" />
             </Button>
@@ -462,7 +462,7 @@ export function DataTable<TData, TValue>({
               variant={viewMode === "grid" ? "default" : "ghost"}
               size="sm"
               onClick={() => setViewMode("grid")}
-              className="rounded-l-none"
+              className="rounded-l-none!"
             >
               <LayoutGrid className="h-4 w-4" />
             </Button>

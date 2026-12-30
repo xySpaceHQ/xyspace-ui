@@ -37,10 +37,11 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/ui/base-popover";
 
 import { cn } from "@/lib/utils";
 import { GpsFix, Plus, Minus } from "@/icons";
+import { Button } from "@/components/ui/button";
 
 // Registers the `cog://` protocol so `MapRasterLayer`
 addProtocol("cog", cogProtocol);
@@ -658,14 +659,15 @@ function DefaultMarkerIcon() {
 
 function PopupCloseButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
+    <Button
+      variant="unstyled"
       type="button"
       onClick={onClick}
       aria-label="Close popup"
       className="focus-visible:ring-ring hover:bg-muted text-foreground absolute top-1 right-1 z-10 inline-flex size-5 cursor-pointer items-center justify-center rounded-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset"
     >
       <X className="size-3.5" />
-    </button>
+    </Button>
   );
 }
 
@@ -883,7 +885,8 @@ function ControlButton({
   className?: string;
 }) {
   return (
-    <button
+    <Button
+      variant="unstyled"
       onClick={onClick}
       aria-label={label}
       type="button"
@@ -891,7 +894,7 @@ function ControlButton({
       className={cn("p-1 hover:bg-btn-icon-hover", className)}
     >
       {children}
-    </button>
+    </Button>
   );
 }
 
@@ -1146,13 +1149,13 @@ function BaseMapControl() {
           current.title === "Blank" && "border-border-04",
         )}
         render={
-          <button type="button">
+          <Button variant="unstyled" type="button">
             <img
               src={current.thumbnail}
               alt="Basemap style"
               className=" h-full w-full rounded-8 object-cover"
             />
-          </button>
+          </Button>
         }
       />
       <PopoverContent
@@ -1168,7 +1171,8 @@ function BaseMapControl() {
             const style = defaultStyles[key];
             return (
               <li key={key}>
-                <button
+                <Button
+                  variant="unstyled"
                   key={key}
                   type="button"
                   onClick={() => setBasemap(key)}
@@ -1193,7 +1197,7 @@ function BaseMapControl() {
                   <span className="text-xs font-medium text-subtext-01">
                     {style.title}
                   </span>
-                </button>
+                </Button>
               </li>
             );
           })}

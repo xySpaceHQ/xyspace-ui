@@ -14,6 +14,7 @@ import LineSegment from "@/icons/LineSegment";
 import { cn } from "@/lib/utils";
 
 import type { MapDrawController, MapDrawTool } from "./map-draw";
+import { Button } from "@/components/ui/button";
 
 /*
  * Floating toolbar for `useMapDraw()`: one button per drawing tool, then
@@ -93,7 +94,8 @@ function ToolbarButton({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
+      variant="unstyled"
       type="button"
       aria-label={label}
       title={label}
@@ -108,7 +110,7 @@ function ToolbarButton({
       )}
     >
       <Icon className="size-4.5" />
-    </button>
+    </Button>
   );
 }
 

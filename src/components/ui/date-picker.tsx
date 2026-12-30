@@ -15,7 +15,7 @@ import type { DateRange, PropsBase } from "react-day-picker";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { Popover, PopoverContent, PopoverTrigger } from "./base-popover";
 
 /** Calendar options passed through to the underlying `Calendar`. */
 type DatePickerCalendarProps = Omit<PropsBase, "mode" | "required">;

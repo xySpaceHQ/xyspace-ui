@@ -10,8 +10,9 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@/components/ui/popover";
+} from "@/components/ui/base-popover";
 import MagnifyingGlass from "@/icons/MagnifyingGlass";
+import { Button } from "@/components/ui/button";
 
 export type ColumnPickerOption = {
   id: string;
@@ -156,22 +157,24 @@ export function ColumnPicker({
           </span>
           {onAllVisibilityChange && (
             <div className="flex items-center gap-2">
-              <button
+              <Button
+                variant="unstyled"
                 type="button"
                 className="text-xs font-medium hover:text-body disabled:opacity-50"
                 disabled={!hasHiddenColumns}
                 onClick={() => onAllVisibilityChange(true)}
               >
                 Show all
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="unstyled"
                 type="button"
                 className="text-xs font-medium hover:text-body disabled:opacity-50"
                 disabled={!hasHideableVisibleColumns}
                 onClick={() => onAllVisibilityChange(false)}
               >
                 Hide all
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -251,7 +254,8 @@ export function ColumnPicker({
                     <span className="truncate">{column.label}</span>
                   </label>
                   {showArrangement && onPinChange && (
-                    <button
+                    <Button
+                      variant="unstyled"
                       type="button"
                       aria-label={`Pin ${column.label}`}
                       aria-pressed={pinned}
@@ -267,7 +271,7 @@ export function ColumnPicker({
                       ) : (
                         <PiPushPinBold className="size-3.5" />
                       )}
-                    </button>
+                    </Button>
                   )}
 
                   

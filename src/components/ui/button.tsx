@@ -41,27 +41,37 @@ const buttonVariants = cva(
   },
 );
 
+type ButtonProps = React.ComponentProps<"button"> &
+  Omit<VariantProps<typeof buttonVariants>, "variant"> & {
+    /**
+     * `unstyled` adds no styles of its own, for buttons whose whole look comes
+     * from `className` (cards, rows, inline text). `size` has no effect on it.
+     */
+    variant?: VariantProps<typeof buttonVariants>["variant"] | "unstyled";
+    asChild?: boolean;
+  };
+
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
   ...props
-}: React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
-    asChild?: boolean;
-  }) {
+}: ButtonProps) {
   const Comp = asChild ? Slot : "button";
+  const unstyled = variant === "unstyled";
 
   return (
     <Comp
       data-slot="button"
       data-variant={variant}
-      data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      data-size={unstyled ? undefined : size}
+      className={
+        unstyled ? className : cn(buttonVariants({ variant, size, className }))
+      }
       {...props}
     />
   );
 }
 
-export { Button, buttonVariants };
+export { Button, buttonVariants, type ButtonProps };

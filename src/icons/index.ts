@@ -9,6 +9,7 @@ import GlobeHemisphereEast from "./GlobeHemisphereEast";
 import Globepin from "./GlobePin";
 import X from "./X";
 import SidebarSimple from "./SidebarSimple";
+import SidebarPanelIcon from "./SidebarPanel";
 import Ellipse from "./Ellipse";
 import Info from "./Info";
 import Rows from "./Rows";
@@ -69,6 +70,7 @@ export {
   Globepin,
   X,
   SidebarSimple,
+  SidebarPanelIcon,
   Ellipse,
   Rows,
   SquaresFour,

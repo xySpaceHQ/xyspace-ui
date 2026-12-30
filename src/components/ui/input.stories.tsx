@@ -21,3 +21,7 @@ export const Disabled: Story = {
     <Input type="password" disabled placeholder="Enter your password" />
   ),
 };
+
+export const Small: Story = {
+  render: () => <Input inputSize="sm" aria-label="Search" placeholder="Search" />,
+};

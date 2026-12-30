@@ -17,7 +17,10 @@ import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 
 type CalendarProps = React.ComponentProps<typeof DayPicker> & {
-  buttonVariant?: React.ComponentProps<typeof Button>["variant"];
+  buttonVariant?: Exclude<
+    React.ComponentProps<typeof Button>["variant"],
+    "unstyled"
+  >;
 };
 
 function Calendar({
